@@ -58,6 +58,21 @@ struct TelegramLinkPreview: Equatable {
     }
 }
 
+enum TelegramServiceEvent: Equatable {
+    case contactRegistered
+
+    init?(_ content: TelegramObject) {
+        guard content.string("@type") == "messageContactRegistered" else { return nil }
+        self = .contactRegistered
+    }
+    func label(name: String) -> String {
+        switch self {
+        case .contactRegistered: return name.isEmpty ? "A contact joined Telegram" : "\(name) joined Telegram"
+        }
+    }
+    var preview: String { "Joined Telegram" }
+}
+
 struct TelegramMessage: Identifiable, Equatable {
     let id: Int64
     let chatID: Int64
@@ -68,6 +83,8 @@ struct TelegramMessage: Identifiable, Equatable {
     var text: String
     var photo: TelegramFile?
     var linkPreview: TelegramLinkPreview?
+    var serviceEvent: TelegramServiceEvent?
+    var isConversationMessage: Bool { serviceEvent == nil }
     var sending: Bool
     var failed: Bool
     var expiresAt: Date?
@@ -84,11 +101,13 @@ struct TelegramMessage: Identifiable, Equatable {
         let remaining = (object["auto_delete_in"] as? Double) ?? 0
         expiresAt = remaining > 0 ? now.addingTimeInterval(remaining) : nil
         let content = object.object("content")
+        serviceEvent = TelegramServiceEvent(content)
         let protected = !object.object("self_destruct_type").isEmpty || !content.object("self_destruct_type").isEmpty
         let parsed = Self.content(content, selfDestructing: protected)
         text = parsed.0; photo = parsed.1; linkPreview = parsed.2
     }
     static func content(_ content: TelegramObject, selfDestructing: Bool = false) -> (String, TelegramFile?, TelegramLinkPreview?) {
+        if let event = TelegramServiceEvent(content) { return (event.preview, nil, nil) }
         if selfDestructing { return ("Self-destructing message · Open in Telegram", nil, nil) }
         switch content.string("@type") {
         case "messageText":
@@ -147,6 +166,7 @@ struct TelegramChat: Identifiable, Equatable {
 
 struct TelegramHistory {
     var messages: [TelegramMessage] = []
+    var messageCount: Int { messages.filter(\.isConversationMessage).count }
     var oldestID: Int64 = 0
     var hasMore = true
     var loaded = false

@@ -1,4 +1,6 @@
-# Synapse native app — 0.3.3
+# Synapse native app — 0.4.2
+
+WhatsApp integration is documented in [WHATSAPP.md](WHATSAPP.md). Version policy: [versioning.md](../doc/versioning.md).
 
 Telegram integration is documented in [TELEGRAM.md](TELEGRAM.md). The current binary targets Apple Silicon/macOS 26+. API credentials stay in Keychain; personal data stays outside Git.
 

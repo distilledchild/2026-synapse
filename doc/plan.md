@@ -1,6 +1,6 @@
 # 2026-synapse 시스템 아키텍처 및 구현 계획
 
-문서 버전: 2.2.0 · 갱신: 2026-09-07 · 상태: Apple 메시지 읽기·텍스트/사진 전송 로컬 알파 구현
+현재 빌드: 0.4.2 로컬 알파 · 갱신: 2026-09-11. Messages·Telegram·WhatsApp 구현 내역은 아래 날짜별 기록과 native/ 문서를 참조한다. 초반 아키텍처/단계표는 최초 계획의 이력이다. [버전 정책](versioning.md): 새 메신저는 가운데 숫자, 해당 메신저 내 수정은 마지막 숫자, 첫 정식 출시는 1.0.0.
 
 ## 1. 제품 목표와 현재 상태
 
@@ -255,3 +255,134 @@ UI regression checks verified cached thumbnails, uncached replacement/restoratio
 confirmation, cancellation, and direct-open behavior. No actual messages were
 sent and no browser destination was opened by these tests. Version 0.3.3 build 16
 is packaged as an Apple Silicon/macOS 26+ DMG.
+
+## 2026-09-09: Contact registration notices (0.3.4)
+
+TDLib contact registration events were falling through to the unsupported-message
+bubble. Synapse now classifies messageContactRegistered separately, preserves
+the contact name and date in a centered notice, shows Joined Telegram in the
+inbox preview, and excludes the notice from the loaded-message count. Event
+records remain in history so pagination, live updates, and deletion keep working.
+Unknown real message types remain visible with their existing fallback.
+
+356 checks passed (239 existing, 101 Telegram, 16 sensitive-file checks). Synthetic
+UI verification showed zero messages for registration-only history, one message
+when ordinary text was added, and zero again when returning to notice-only
+history. No real messages were sent or private account data accessed for tests.
+The Apple Silicon/macOS 26+ package is version 0.3.4, build 17.
+
+## 2026-09-09: Empty Telegram conversation controls (0.3.5)
+
+Conversations with no ordinary messages no longer show Load older messages,
+All available history loaded, Latest, or a zero-message count. The dated contact
+registration notice stays visible. Service-only pages are followed automatically
+until real content or the end of history is found, so hiding the toolbar cannot
+strand older real messages. Repeated cursors stop discovery; errors stop requests
+and expose Retry history. Normal history pagination remains manual.
+
+365 checks passed (239 existing, 110 Telegram, 16 sensitive-file checks), including
+automatic discovery, empty pages, repeated cursors, and retry recovery. Synthetic
+UI verification covered registration-only history, adding a real message,
+completing that history, returning to notice-only history, and a failed load with
+successful retry. No private account data was accessed or real messages sent.
+The Apple Silicon/macOS 26+ package is version 0.3.5, build 18.
+
+
+## 2026-09-10: WhatsApp integration (0.4.0)
+
+Added a native WhatsApp tab and unified inbox/search, using a bundled Go helper
+with pinned whatsmeow and SQLCipher. QR pairing requires no developer API key.
+Session keys, history, media and submission IDs stay in an encrypted database;
+its key stays in a separate Keychain service. Anonymous IPC carries private data.
+
+The first scope includes one account, synced private/group conversations, names,
+local history pages, live text/photos, one-photo/text sends, incoming edits and
+deletions, and received delivery/read status. LID/phone aliases merge; unknown
+sends require checking WhatsApp before another send. View-once/disappearing bodies
+are not retained. The connector is experimental and unofficial; see
+[native/WHATSAPP.md](../native/WHATSAPP.md) for the exact limits.
+
+410 checks/tests passed (239 Messages, 110 Telegram, 19 sensitive-file guards,
+32 WhatsApp Swift, 10 Go tests with race detection). Synthetic UI verification
+covered QR rendering, names/photos, Enter/Shift+Enter, combined inbox selection
+and search. A temporary unpaired device received a live WhatsApp QR challenge;
+no account was linked and no real message was read or sent. Real phone pairing,
+history sync and end-to-end delivery remain user validation steps.
+
+Version 0.4.0, build 19, Apple Silicon/macOS 26+. New messenger integrations bump
+the middle number; subsequent fixes bump the last number. First completed
+production release: 1.0.0. Earlier 0.3.4/0.3.5 changes and packages are retained.
+
+## 2026-09-10: WhatsApp photos, business content and phone history (0.4.1)
+
+The user confirmed successful WhatsApp pairing, then reported missing profile
+photos, unsupported business messages and an old chat with just one cached
+message. Added visible-row profile photo downloads and encrypted caching,
+verified business-name refresh, and the official WhatsApp service name. The
+WhatsApp list, header and All inbox share the same bounded profile loader.
+
+Hydrated business templates, interactive cards, buttons/lists and video captions
+are now interpreted as display content. Nested photos and embedded video previews
+are supported. Existing encrypted message rows are reinterpreted at startup while
+retaining edits, deletions and receipts. Unhydrated protocol identifiers are never
+shown as message text. Full video playback and business actions use WhatsApp.
+
+Load older messages now pages the local cache, then sends an on-demand history
+request to the user's own primary phone for 50 preceding messages. Async history
+responses populate the same encrypted cache. Explicit completion, phone-only
+history, no additional response and timeout are distinguished; failed requests
+retain the current conversation and permit retry. No chat participant receives a
+message from a history request.
+
+423 checks/tests passed (239 Messages, 110 Telegram, 19 private-file guards,
+40 WhatsApp Swift checks, 15 Go tests with race detection). Synthetic native UI
+checks verified list/header/All avatars, message photos, earlier-history prepend,
+completion hiding the load button, and preservation across inbox navigation.
+No real message was sent, account secret read, or actual phone-history request
+performed during validation. Actual account photos/history remain a user check.
+Version 0.4.1, build 20, Apple Silicon/macOS 26+. Package generation does not
+replace the installed app or commit/push the current working changes.
+
+## 2026-09-11: WhatsApp repeated sends, history batches and Keychain reads (0.4.2)
+
+Fixed the first-send race: the helper's durable pending row could reach history
+before the successful send response, leaving a delivery-check block active even
+while the UI said Sent. Confirmed acknowledgements now reconcile the exact message
+ID, including stale history snapshots. Temporary in-flight rows do not become a
+retry warning. Genuinely unknown outcomes retain the draft and require a user
+check; another unresolved message is never hidden by an unrelated acknowledgement.
+The regression fixture reproduced the failure against the released 0.4.1 model.
+
+WhatsApp now automatically fills up to 100 messages when opening a conversation,
+matching Telegram's request size. Each Load older messages action adds up to 100.
+Bounded local pages and the phone's recommended 50-message chunks are combined;
+excess downloaded rows remain cached. Equal timestamps, duplicate rows, late
+initial sync, refresh after new messages or boundary deletion, phone timeouts and
+repeated cursors preserve loaded history and expose retry/continuation as needed.
+Only an explicit completion report finishes remote history.
+
+Removed the duplicate Keychain read on connection. An existing encryption key is
+read once and reused; missing or malformed keys never silently replace an existing
+cache key. The installed app's ad-hoc designated requirement is bound to its
+executable hash, so rebuilt versions may still prompt again. Encryption and
+Keychain access controls were not changed; stable distribution signing remains
+future release work.
+
+448 automated checks/tests passed: 239 Messages, 110 Telegram, 19 private-file
+guards, 55 WhatsApp Swift checks, 9 send-race checks and 16 Go tests with race
+detection. The composer sizing test now attaches its callback before initial
+layout and waits for the measured height, removing a test-only timing dependency.
+The production shared composer was unchanged. Synthetic native UI verification
+confirmed automatic 100 messages, manual 200 then final 250, three consecutive
+Enter sends without refocusing, and Shift+Enter followed by a multiline send.
+
+Mounted-DMG verification exposed a packaging issue: makehybrid added FinderInfo
+to bundled dylibs, breaking their signatures despite a valid DMG checksum and a
+valid source app signature. Direct HFS+ image creation preserves the signed app.
+The package script now mounts its output read-only and verifies the nested app
+signature, version plist and installation guide before completing.
+
+Version 0.4.2, build 21, Apple Silicon/macOS 26+. No actual account credentials
+were read, phone history requested or real messages sent during this fix.
+Actual account behavior remains a user validation step. Packaging does not
+replace the installed app or commit/push the current working changes.

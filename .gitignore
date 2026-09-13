@@ -53,6 +53,8 @@ env/
 *.sqlite3-*
 tdlib-data/
 telegram-data/
+whatsapp-data/
+whatsmeow-data/
 credentials/
 secrets/
 codex-clipboard-*

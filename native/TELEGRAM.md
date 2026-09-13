@@ -1,4 +1,4 @@
-# Telegram integration — 0.3.3 local alpha
+# Telegram integration — 0.3.5 local alpha
 
 Synapse uses TDLib's personal-account client API. The initial scope is one
 Telegram account, cloud chats, existing names and profile photos, paged history,
@@ -62,6 +62,21 @@ Resending follows the [server-provided delivery method and deadline](https://cor
 The scanner is an additional check, not a substitute for reviewing the exact
 files being committed. Release packages contain executable code, libraries,
 licenses, and documentation only. No API credentials are embedded in the app.
+
+## Contact registration notices
+
+TDLib’s [messageContactRegistered](https://core.telegram.org/tdlib/docs/classtd_1_1td__api_1_1message_contact_registered.html)
+is a contact registration event. Synapse preserves its date and contact name in
+a centered notice, excludes it from the normal message count, and identifies it
+as **Joined Telegram** in inbox previews. It remains in history for pagination,
+live updates, and deletion handling. Unsupported real message types continue to
+show a fallback; they are not discarded because their content is unfamiliar.
+
+Conversations with no ordinary messages omit the history toolbar and zero-message
+count. If the initial page contains only registration notices, Synapse follows
+older pages automatically until it finds real content or reaches the end. A
+repeated cursor ends discovery; an error stops requests and leaves a retry
+action. Normal conversations retain manual loading of older history.
 
 ## Behavior and current limits
 

@@ -10,12 +10,13 @@ import zipfile
 
 PATTERNS = [
     re.compile(rb"tg://login\?token=[A-Za-z0-9_-]{16,}={0,2}"),
+    re.compile(rb"[A-Za-z0-9_+/@=-]{20,},[A-Za-z0-9+/]{40,}={0,2},[A-Za-z0-9+/]{40,}={0,2},[A-Za-z0-9+/]{40,}={0,2}"),
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|sk-[A-Za-z0-9_-]{25,})"),
     re.compile(rb'''(?i)(?:api[_-]?hash)[\s\"']*[:=][\s\"']*([a-f0-9]{32})\b'''),
     re.compile(rb'''(?i)(?:bot[_-]?token)[\s\"']*[:=][\s\"']*\d{6,}:[A-Za-z0-9_-]{20,}'''),
 ]
-PRIVATE_PARTS = {"credentials", "secrets", "tdlib-data", "telegram-data", "app-backups"}
+PRIVATE_PARTS = {"credentials", "secrets", "tdlib-data", "telegram-data", "whatsapp-data", "whatsmeow-data", "app-backups"}
 PRIVATE_SUFFIXES = {".db", ".sqlite", ".sqlite3", ".session", ".log", ".key", ".p12", ".pfx"}
 
 def violations(name, data, inspect_archive=True):

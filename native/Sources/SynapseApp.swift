@@ -397,12 +397,13 @@ struct InboxView: View {
 struct SynapseApp: App {
     @StateObject private var model = InboxModel()
     @StateObject private var telegram = TelegramModel()
+    @StateObject private var whatsapp = WhatsAppModel()
     @NSApplicationDelegateAdaptor(SynapseApplicationDelegate.self) private var appDelegate
     var body: some Scene {
         WindowGroup("Synapse") {
-            SynapseHubView(messages: model, telegram: telegram)
+            SynapseHubView(messages: model, telegram: telegram, whatsapp: whatsapp)
                 .tint(Color(red: 0.43, green: 0.34, blue: 0.88))
-                .onAppear { appDelegate.telegram = telegram }
+                .onAppear { appDelegate.telegram = telegram; appDelegate.whatsapp = whatsapp }
         }
             .defaultSize(width: 1120, height: 760)
             .commands { CommandGroup(replacing: .newItem) {} }

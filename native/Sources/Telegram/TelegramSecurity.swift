@@ -53,7 +53,8 @@ protocol TelegramSecretStoring {
 }
 
 struct TelegramKeychain: TelegramSecretStoring {
-    private let service = "com.distilledchild.synapse.telegram"
+    private let service: String
+    init(service: String = "com.distilledchild.synapse.telegram") { self.service = service }
     func read(_ account: String) throws -> Data? {
         var query = base(account)
         query[kSecReturnData as String] = true
@@ -133,6 +134,6 @@ struct TelegramStorage {
          "use_file_database": true, "use_chat_info_database": true, "use_message_database": true,
          "use_secret_chats": false, "api_id": credentials.apiID, "api_hash": credentials.apiHash,
          "system_language_code": "en", "device_model": "Mac", "system_version": ProcessInfo.processInfo.operatingSystemVersionString,
-         "application_version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.3.3"]
+         "application_version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.2"]
     }
 }

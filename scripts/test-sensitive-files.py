@@ -29,4 +29,7 @@ with zipfile.ZipFile(archive, "w") as z:
     z.writestr("project/credentials/key.json", b"fixture")
 check(bool(guard.violations("release-source.zip", archive.getvalue())), "private artifacts inside source ZIPs are blocked")
 check(not guard.violations(".env.example", b"API_ID=\nAPI_HASH=\n"), "empty configuration template is allowed")
+check(bool(guard.violations("notes.md", b",".join([b"A" * 43] * 4))), "WhatsApp device-link QR literals are blocked")
+check(bool(guard.violations("whatsapp-data/session.json", b"fixture")), "WhatsApp session directories are blocked")
+check(bool(guard.violations("whatsmeow-data/cache.bin", b"fixture")), "WhatsApp bridge cache directories are blocked")
 print("SUCCESS:", checks, "sensitive-file guard checks; synthetic data only")

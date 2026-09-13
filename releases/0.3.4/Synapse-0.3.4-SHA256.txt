@@ -1,0 +1,4 @@
+cb75582b926cbdb55c7ea5d9ebbf54382d5682485f0fc27b1dc6307afd04e98b  README.md
+ed8f9cf6fb0c3586a4d212fc6e7247dcafa8a83d29ee48983c4fe33cefda5f5b  Synapse-0.3.4-arm64.dmg
+fefa6a9d1334bfdb9f3035e8f6a0f917894b4ddf1ec77aac72a090de2abdfa22  Synapse-0.3.4-source.zip
+8fcabd185075425f18427b4dd85b7aa54f8c83a55e9d1d676da42d31bfb61586  Synapse-local-test-guide.md

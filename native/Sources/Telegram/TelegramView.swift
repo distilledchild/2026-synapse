@@ -230,43 +230,49 @@ struct TelegramConversationView: View {
     @State private var matchIndex = 0
     @State private var visibleMessages = Set<Int64>()
     @State private var viewportHeight: CGFloat = 0
+    private var history: TelegramHistory? { model.histories[chat.id] }
     private var messages: [TelegramMessage] { model.histories[chat.id]?.messages ?? chat.last.map { [$0] } ?? [] }
+    private var messageCount: Int { messages.filter(\.isConversationMessage).count }
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 TelegramAvatar(model: model, chat: chat)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(chat.title).font(.title2.bold()).textSelection(.enabled)
-                    Text(model.activity[chat.id] ?? "Telegram · \(messages.count) messages loaded").font(.caption).foregroundStyle(.secondary)
+                    Text(model.activity[chat.id] ?? (messageCount == 0 ? "Telegram" : "Telegram · \(messageCount) \(messageCount == 1 ? "message" : "messages") loaded")).font(.caption).foregroundStyle(.secondary)
                 }
+                if messageCount == 0 && history?.loading == true { ProgressView().controlSize(.small) }
                 Spacer()
                 Link(destination: URL(string: "https://web.telegram.org/")!) { Image(systemName: "arrow.up.right.square") }.help("Open Telegram")
             }.padding(22)
             Divider()
             ScrollViewReader { proxy in
-                HStack {
-                    let history = model.histories[chat.id]
-                    Button(history?.error == nil ? "Load older messages" : "Retry history") {
-                        followingLatest = false; olderAnchor = messages.first?.id
-                        model.loadHistory(chat.id, older: true)
-                    }.disabled(history?.loading == true || history?.hasMore == false)
-                    ZStack { if history?.loading == true { ProgressView().controlSize(.small) } }.frame(width: 16, height: 16)
-                    if history?.hasMore == false { Text("All available history loaded").foregroundStyle(.secondary) }
-                    if let error = history?.error { Text(error).foregroundStyle(.orange).lineLimit(1) }
-                    Spacer()
-                    if !model.search.isEmpty {
-                        Button("Next match") {
-                            let matches = messages.filter { $0.text.localizedCaseInsensitiveContains(model.search) }
-                            guard !matches.isEmpty else { return }
-                            followingLatest = false; proxy.scrollTo(matches[matchIndex % matches.count].id, anchor: .center); matchIndex += 1
+                if messageCount > 0 || history?.error != nil {
+                    HStack {
+                        Button(history?.error == nil ? "Load older messages" : "Retry history") {
+                            if messageCount > 0 { followingLatest = false; olderAnchor = messages.first?.id }
+                            model.loadHistory(chat.id, older: true)
+                        }.disabled(history?.loading == true || history?.hasMore == false)
+                        ZStack { if history?.loading == true { ProgressView().controlSize(.small) } }.frame(width: 16, height: 16)
+                        if history?.hasMore == false { Text("All available history loaded").foregroundStyle(.secondary) }
+                        if let error = history?.error { Text(error).foregroundStyle(.orange).lineLimit(1) }
+                        Spacer()
+                        if messageCount > 0 && !model.search.isEmpty {
+                            Button("Next match") {
+                                let matches = messages.filter { $0.text.localizedCaseInsensitiveContains(model.search) }
+                                guard !matches.isEmpty else { return }
+                                followingLatest = false; proxy.scrollTo(matches[matchIndex % matches.count].id, anchor: .center); matchIndex += 1
+                            }
                         }
-                    }
-                    Button("Latest") { followingLatest = true; if let last = messages.last { proxy.scrollTo(last.id, anchor: .bottom) } }
-                }.font(.caption).padding(.horizontal, 22).padding(.vertical, 8)
+                        if messageCount > 0 {
+                            Button("Latest") { followingLatest = true; if let last = messages.last { proxy.scrollTo(last.id, anchor: .bottom) } }
+                        }
+                    }.font(.caption).padding(.horizontal, 22).padding(.vertical, 8)
+                }
                 ScrollView {
                     LazyVStack(spacing: 16) {
                         ForEach(messages) { message in
-                            bubble(message).id(message.id)
+                            messageRow(message).id(message.id)
                                 .background(GeometryReader { geometry in
                                     Color.clear.preference(key: TelegramMessageFrames.self,
                                         value: [message.id: geometry.frame(in: .named("telegramViewport"))])
@@ -310,6 +316,17 @@ struct TelegramConversationView: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 for message in messages where visibleMessages.contains(message.id) { model.markVisible(message) }
             }
+    }
+    @ViewBuilder private func messageRow(_ message: TelegramMessage) -> some View {
+        if let event = message.serviceEvent {
+            VStack(spacing: 8) {
+                Text(message.date.formatted(date: .abbreviated, time: .omitted)).font(.caption2)
+                Text(event.label(name: chat.isGroup ? model.senderName(message) : chat.title))
+                    .font(.caption).multilineTextAlignment(.center)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color.secondary.opacity(0.12), in: Capsule())
+            }.foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        } else { bubble(message) }
     }
     private func bubble(_ message: TelegramMessage) -> some View {
         HStack(alignment: .bottom) {

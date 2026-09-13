@@ -110,6 +110,86 @@ final class MemoryTelegramSecrets: TelegramSecretStoring {
         disappearing["self_destruct_type"] = ["@type": "messageSelfDestructTypeImmediately"]
         check(TelegramMessage(disappearing).text.contains("Self-destructing") && TelegramMessage(disappearing).photo == nil, "self-destructing content is not downloaded")
 
+        var registration = rawMessage(10)
+        registration["content"] = ["@type": "messageContactRegistered"]
+        let registered = TelegramMessage(registration)
+        check(registered.serviceEvent == .contactRegistered && !registered.isConversationMessage, "contact registration is a service event, not a received message")
+        check(registered.text == "Joined Telegram" && registered.photo == nil && registered.linkPreview == nil, "registration notices have a readable preview and no fake content")
+        check(registered.serviceEvent?.label(name: "테스트 연락처") == "테스트 연락처 joined Telegram", "registration notice preserves the original contact name")
+        var unknown = rawMessage(30); unknown["content"] = ["@type": "messageUnsupported"]
+        check(TelegramMessage(unknown).isConversationMessage && TelegramMessage(unknown).text.contains("Open in Telegram"), "real unsupported message content is not silently hidden")
+        var eventChat = rawChat(1); eventChat["last_message"] = registration
+        check(TelegramChat(eventChat).preview == "Joined Telegram", "inbox preview identifies registration instead of suggesting an unseen message")
+        let eventTransport = FixtureTelegramTransport()
+        let eventModel = TelegramModel(transport: eventTransport, storage: storage)
+        eventTransport.emitAuth("authorizationStateReady")
+        eventTransport.emit(["@type": "updateNewChat", "chat": eventChat])
+        var firstEventPage: TelegramHistory?
+        eventTransport.handler = { request in
+            guard request.string("@type") == "getChatHistory" else { return ["@type": "ok"] }
+            if request.number("from_message_id") == 10 { firstEventPage = eventModel.histories[1] }
+            return ["@type": "messages", "messages": request.number("from_message_id") == 0 ? [registration] : [rawMessage(5)]]
+        }
+        eventModel.loadHistory(1); await settle()
+        check(firstEventPage?.messageCount == 0 && firstEventPage?.messages.count == 1, "event-only history reports zero messages while retaining its dated notice")
+        check(firstEventPage?.oldestID == 10 && firstEventPage?.hasMore == true, "service-only pages retain pagination cursors")
+        check(eventModel.histories[1]?.messageCount == 1 && eventModel.histories[1]?.messages.count == 2, "older real messages load automatically past a page containing only service events")
+        check(eventTransport.requests.filter { $0.string("@type") == "getChatHistory" }.map { $0.number("from_message_id") } == [0, 10], "automatic history discovery stops when a real message is found")
+        eventTransport.emit(["@type": "updateNewMessage", "message": registration])
+        check(eventModel.histories[1]?.messageCount == 1 && eventModel.histories[1]?.messages.count == 2, "live registration updates do not create duplicate notices or inflate message counts")
+        eventTransport.emit(["@type": "updateMessageContent", "chat_id": 1, "message_id": 10, "new_content": ["@type": "messageText", "text": ["text": "Updated text"]]])
+        check(eventModel.histories[1]?.messageCount == 2 && eventModel.chats[1]?.last?.serviceEvent == nil, "content updates clear stale service classification in both history and chat preview")
+        eventTransport.emit(["@type": "updateMessageContent", "chat_id": 1, "message_id": 10, "new_content": ["@type": "messageContactRegistered"]])
+        check(eventModel.histories[1]?.messageCount == 1 && eventModel.chats[1]?.preview == "Joined Telegram", "content updates apply service classification to history and preview together")
+        eventTransport.emit(["@type": "updateDeleteMessages", "chat_id": 1, "message_ids": [10], "is_permanent": true])
+        check(eventModel.histories[1]?.messages.count == 1 && eventModel.chats[1]?.last?.id == 5, "deleted registration notices disappear without leaving a ghost preview")
+        await eventModel.disconnect()
+
+        let emptyTransport = FixtureTelegramTransport()
+        let emptyModel = TelegramModel(transport: emptyTransport, storage: storage)
+        func prepareEmptyChat() {
+            emptyTransport.emitAuth("authorizationStateReady")
+            emptyTransport.emit(["@type": "updateNewChat", "chat": eventChat])
+            emptyTransport.requests.removeAll()
+        }
+        prepareEmptyChat()
+        emptyTransport.handler = { request in
+            guard request.string("@type") == "getChatHistory" else { return ["@type": "ok"] }
+            return ["@type": "messages", "messages": request.number("from_message_id") == 0 ? [registration] : []]
+        }
+        emptyModel.loadHistory(1); await settle()
+        check(emptyModel.histories[1]?.messageCount == 0 && emptyModel.histories[1]?.messages.count == 1 && emptyModel.histories[1]?.hasMore == false, "registration-only conversation reaches the end automatically and keeps its notice")
+        check(emptyTransport.requests.filter { $0.string("@type") == "getChatHistory" }.count == 2 && emptyModel.histories[1]?.loading == false, "empty history discovery stops without repeated requests")
+        emptyModel.loadHistory(1); await settle()
+        check(emptyTransport.requests.filter { $0.string("@type") == "getChatHistory" }.count == 2, "reopening confirmed-empty history does not reload it")
+        await emptyModel.disconnect()
+        prepareEmptyChat()
+        emptyTransport.handler = { request in
+            guard request.string("@type") == "getChatHistory" else { return ["@type": "ok"] }
+            return ["@type": "messages", "messages": [registration]]
+        }
+        emptyModel.loadHistory(1); await settle()
+        check(emptyModel.histories[1]?.hasMore == false && emptyTransport.requests.filter { $0.string("@type") == "getChatHistory" }.count == 2, "repeated boundary notices stop discovery instead of looping")
+        await emptyModel.disconnect()
+        prepareEmptyChat()
+        emptyTransport.handler = { request in
+            guard request.string("@type") == "getChatHistory" else { return ["@type": "ok"] }
+            if request.number("from_message_id") == 0 { return ["@type": "messages", "messages": [registration]] }
+            throw TelegramFailure.timeout
+        }
+        emptyModel.loadHistory(1); await settle()
+        check(emptyModel.histories[1]?.error != nil && emptyModel.histories[1]?.hasMore == true && emptyModel.histories[1]?.loading == false, "failed empty-history discovery remains retryable rather than claiming completion")
+        check(emptyTransport.requests.filter { $0.string("@type") == "getChatHistory" }.count == 2, "failed discovery does not automatically retry requests")
+        emptyTransport.handler = { _ in ["@type": "messages", "messages": []] }
+        emptyModel.loadHistory(1, older: true); await settle()
+        check(emptyModel.histories[1]?.error == nil && emptyModel.histories[1]?.hasMore == false, "retry clears the discovery error and confirms empty history")
+        await emptyModel.disconnect()
+        prepareEmptyChat()
+        emptyTransport.handler = { _ in ["@type": "messages", "messages": []] }
+        emptyModel.loadHistory(1); await settle()
+        check(emptyModel.histories[1]?.messages.isEmpty == true && emptyModel.histories[1]?.hasMore == false && emptyTransport.requests.filter { $0.string("@type") == "getChatHistory" }.count == 1, "fully empty history completes after one request")
+        await emptyModel.disconnect()
+
         let transport = FixtureTelegramTransport(), model = TelegramModel(transport: transport, storage: storage)
         model.connect()
         await settle()

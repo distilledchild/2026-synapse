@@ -44,23 +44,31 @@ struct ComposerImageTests {
         editor.isEditable = false
         editor.keyDown(with: key())
         check(sends == 2, "disabled editor cannot send")
+        // Isolate sizing from the IME's event-loop work above. Attach the
+        // callback before the first measured frame, then wait for its result.
+        let sizingEditor = ComposerTextView(frame: .zero)
         var height: CGFloat = 0
-        editor.onHeightChange = { height = $0 }
-        editor.string = ""
-        editor.updateHeight()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        func waitForHeight(_ ready: () -> Bool) {
+            let deadline = Date().addingTimeInterval(1)
+            while !ready() && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        }
+        sizingEditor.onHeightChange = { height = $0 }
+        sizingEditor.setFrameSize(NSSize(width: 400, height: 120))
+        sizingEditor.string = ""
+        sizingEditor.updateHeight()
+        waitForHeight { height == 32 }
         check(height == 32, "empty composer is one line high")
-        editor.string = "첫 줄\n다음 줄\n세 번째 줄"
-        editor.updateHeight()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        sizingEditor.string = "첫 줄\n다음 줄\n세 번째 줄"
+        sizingEditor.updateHeight()
+        waitForHeight { height > 32 && height < 120 }
         check(height > 32 && height < 120, "explicit newlines grow composer to content height")
-        editor.string = String(repeating: "긴 메시지 줄\n", count: 20)
-        editor.updateHeight()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        sizingEditor.string = String(repeating: "긴 메시지 줄\n", count: 20)
+        sizingEditor.updateHeight()
+        waitForHeight { height == 120 }
         check(height == 120, "long composer stops growing at the scroll limit")
-        editor.string = ""
-        editor.updateHeight()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        sizingEditor.string = ""
+        sizingEditor.updateHeight()
+        waitForHeight { height == 32 }
         check(height == 32, "clearing a sent draft restores one line")
 
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("synapse-images-\(UUID().uuidString)")

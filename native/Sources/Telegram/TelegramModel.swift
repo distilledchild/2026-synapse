@@ -177,16 +177,19 @@ final class TelegramModel: ObservableObject {
         case "updateMessageContent":
             let id = object.number("chat_id"), messageID = object.number("message_id")
             let parsed = TelegramMessage.content(object.object("new_content"))
+            let event = TelegramServiceEvent(object.object("new_content"))
             revision += 1; messageRevision[id, default: [:]][messageID] = revision
             if let index = histories[id]?.messages.firstIndex(where: { $0.id == messageID }) {
                 histories[id]?.messages[index].text = parsed.0
                 histories[id]?.messages[index].photo = parsed.1
                 histories[id]?.messages[index].linkPreview = parsed.2
+                histories[id]?.messages[index].serviceEvent = event
             }
             if chats[id]?.last?.id == messageID {
                 chats[id]?.last?.text = parsed.0
                 chats[id]?.last?.photo = parsed.1
                 chats[id]?.last?.linkPreview = parsed.2
+                chats[id]?.last?.serviceEvent = event
             }
             remember(parsed.1); if let photo = parsed.1 { download(photo) }
             remember(parsed.2?.photo); if let photo = parsed.2?.photo { download(photo) }
@@ -293,6 +296,9 @@ final class TelegramModel: ObservableObject {
                     remember(message.photo); if let photo = message.photo { download(photo) }
                     remember(message.linkPreview?.photo); if let photo = message.linkPreview?.photo { download(photo) }
                 }
+                // A page of registration notices isn't proof that the conversation
+                // is empty. Continue until real content or the end of history.
+                if updated.messageCount == 0 && updated.hasMore { loadHistory(id, older: true) }
             } catch {
                 guard token == generation else { return }
                 histories[id]?.loading = false; histories[id]?.error = (error as? TelegramFailure ?? .rejected).localizedDescription

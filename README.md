@@ -2,14 +2,16 @@
 
 여러 메신저의 대화를 하나의 macOS 데스크톱 앱에서 확인·검색하고, 지원 가능한 범위에서 답장하기 위한 로컬 우선 통합 메시징 프로젝트입니다.
 
-**현재 개발 상태: Telegram 통합 로컬 알파 0.3.3.** 링크 썸네일 로딩·URL 확인 창 수정, 프로필 사진 렌더링 수정, 웹 링크 미리보기 카드(Link Preview), QR 로그인·인증번호 발송 경로 안내, Messages·Telegram·All 전환, 기존 Telegram 대화 이름·기록·실시간 수신·텍스트/사진 전송, 로드된 대화 통합 검색을 구현했습니다. 기존 Apple 메시지 기능도 유지합니다. 실제 Telegram 로그인과 배달은 사용자 검증 전입니다. 최신 로컬 빌드는 Apple Silicon/macOS 26 이상이며, 이전 문자 전용 0.2.10도 아래에 보관합니다.
+**현재 개발 상태: WhatsApp 로컬 알파 0.4.2.** 첫 전송 성공 후에도 결과 불명 상태가 남아 두 번째 Enter 전송을 막던 문제를 수정했습니다. 대화를 열면 Telegram과 동일하게 최대 100개를 자동으로 불러오며, Load older messages를 누르면 최대 100개씩 추가합니다. 처음 받은 기록이 적으면 휴대폰에서 자동으로 채웁니다. 연결 시 키체인 중복 조회도 제거했습니다. 프로필 사진·업체 안내문·사진/동영상 미리보기 및 Messages·Telegram·All 통합 기능을 포함합니다. Apple Silicon/macOS 26 이상을 지원합니다.
 
 Telegram 연결·개인정보 보관·빌드 방법: [native/TELEGRAM.md](native/TELEGRAM.md). API 값은 앱에서 입력해 Keychain에 저장하며 Git·릴리스에 포함하지 않습니다.
 
-- [0.3.3 설치 파일 · Messages + Telegram](releases/0.3.3/Synapse-0.3.3-arm64.dmg)
-- [0.3.3 설치 안내](releases/0.3.3/Synapse-local-test-guide.md)
+- [0.4.2 설치 파일 · Messages + Telegram + WhatsApp](releases/0.4.2/Synapse-0.4.2-arm64.dmg)
+- [0.4.2 설치 안내](releases/0.4.2/Synapse-local-test-guide.md)
 - [이전 문자 전용 0.2.10](releases/0.2.10/Synapse-0.2.10-arm64.dmg)
 - [앱 소스와 재빌드 방법](native/README.md)
+
+WhatsApp 연결과 범위: [native/WHATSAPP.md](native/WHATSAPP.md). 새 메신저는 가운데 숫자, 같은 메신저의 수정은 마지막 숫자를 올리며 정식 출시는 1.0.0입니다. [버전 규칙](doc/versioning.md)
 
 ## 제품 방향
 

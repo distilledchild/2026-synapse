@@ -1,6 +1,25 @@
-# Synapse 0.3.3 — Messages and Telegram
+# Synapse 0.4.2 — Messages, Telegram and WhatsApp
 
 For Apple Silicon Macs running macOS 26 or later. The bundled Telegram runtime requires macOS 26.
+
+## WhatsApp
+
+Choose **WhatsApp → Link with QR code**. No developer API key is required. On your
+phone, open WhatsApp → Settings → Linked devices → Link a device and scan the QR.
+Allow Synapse's encryption key in macOS Keychain if requested.
+
+The native inbox supports existing conversations, names, synced history, text and
+one JPG/PNG photo up to 20 MB. Text alongside a photo becomes its caption. Use
+**All** to search across connected services. History is limited to what WhatsApp
+syncs to the linked device. Unknown send results keep your draft; check WhatsApp
+before sending again.
+
+This is an experimental connection through the unofficial whatsmeow library.
+Session data and cached photos are encrypted in the private WhatsApp database on
+this Mac. Disconnect retains the encrypted session; revoke it in WhatsApp's
+Linked devices settings. Pairing was confirmed by the user in 0.4.0; this update's
+history loading and repeated sends still need validation with the user's account.
+See `native/WHATSAPP.md` in the source ZIP for limits and dependency details.
 
 ## Telegram
 
@@ -21,15 +40,67 @@ and outgoing edits/reactions/deletions are not implemented. Disconnect retains
 the encrypted login session; revoke sessions in the official Telegram app when
 needed. This is an independent Telegram client.
 
+## Telegram contact registration notices
+
+A contact joining Telegram is displayed as a centered, dated notice, not an
+incoming message bubble. It is excluded from the loaded-message count. An inbox
+preview says **Joined Telegram**. History pagination still includes the notice
+so older real messages remain accessible. Unsupported real messages retain their
+readable fallback.
+
+Conversations without real messages hide the history toolbar and zero-message
+count. A registration-only page is checked automatically for older real messages;
+if any are found, the normal history controls appear. A failed check offers
+**Retry history** instead of treating the conversation as empty.
+
 ## Link previews
 
 Link thumbnails load automatically from Telegram’s local cache. When Telegram
 requires confirmation, selecting a preview shows the exact address first.
 Choose **Open link** to continue or **Cancel** to stay in Synapse.
 
+## WhatsApp photos, business messages and older history
+
+Profile photos appear automatically for visible conversations when WhatsApp makes
+those photos available. Saved and verified business names are retained. Business
+message bodies and their photos/video thumbnails now appear in the conversation;
+existing cached messages are updated when you reconnect after installing 0.4.2.
+Video playback and business-button actions still open in the official app.
+
+Opening a WhatsApp conversation automatically loads up to **100 messages**, the
+same default batch size as Telegram. If only one message is cached, Synapse asks
+your phone for the rest. **Load older messages** adds up to **100 more** per click.
+Keep WhatsApp open and online on the phone. A short conversation shows only its
+available messages. Partial batches stay visible if the phone stops responding;
+use Retry history to continue. New messages and deleted messages do not discard
+the older history you already loaded. If WhatsApp explicitly reports completion,
+the button hides. Some history may remain accessible only in the phone app.
+
+## WhatsApp repeated Enter sends
+
+Version 0.4.2 fixes a race where the temporary pending message reached the inbox
+before its successful send response. The screen could show **Sent** alongside
+**I checked WhatsApp**, blocking the next Enter send. The successful response now
+resolves that exact message, including stale history snapshots, so subsequent
+messages send normally. A genuinely unknown result still preserves the draft and
+requires checking WhatsApp before another send.
+
+## Why Keychain asks again
+
+The prompt grants access to the key encrypting your WhatsApp cache. Use your Mac
+login keychain password. **Allow** is for one access; **Always Allow** remembers
+the current app. Version 0.4.2 removes a duplicate key read during connection.
+These local alpha builds use ad-hoc signing, which changes the app's recognized
+identity on rebuild, so a newer version may ask again even after Always Allow.
+This is not a request for your WhatsApp verification code. The key remains in
+Keychain and is not copied into the source or installer.
+
+See [Apple's prompt explanation](https://support.apple.com/en-ie/guide/keychain-access/kyca1243/mac)
+and [code-signing identity documentation](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements).
+
 ## Install and connect Apple Messages
 
-1. Open `Synapse-0.3.3-arm64.dmg` and drag Synapse into Applications. Quit the existing app before replacing it.
+1. Open `Synapse-0.4.2-arm64.dmg` and drag Synapse into Applications. Quit the existing app before replacing it.
 2. Open Synapse and choose **Connect Messages**.
 3. If requested, enable Synapse in **System Settings → Privacy & Security → Full Disk Access**, then quit and reopen the app.
 4. Allow Messages Automation access to read participant names and send messages. Contacts access provides a fallback for names.
@@ -67,7 +138,17 @@ Existing iMessage, SMS, and RCS conversations are supported. New conversations, 
 
 ## Validation
 
-344 automated checks passed: 89 Telegram checks, 16 credential-file guard checks, plus 44 database/body checks, 54 text-send checks, 31 Contacts checks, 29 Messages-name checks, 21 history checks, 21 composer/image checks, 24 photo-send checks, and 15 status-bar layout checks.
+448 automated checks/tests passed: 55 WhatsApp Swift checks, 9 WhatsApp send-race checks, 16 Go tests with the race detector, 110 Telegram checks, 19 credential-file guard checks, plus 44 database/body checks, 54 text-send checks, 31 Contacts checks, 29 Messages-name checks, 21 history checks, 21 composer/image checks, 24 photo-send checks, and 15 status-bar layout checks.
+
+The send-race fixture reproduced the second-send failure against the released
+0.4.1 model and passes with 0.4.2. Native synthetic UI verification confirmed
+three consecutive Enter sends without refocusing the composer, Shift+Enter
+followed by sending the multiline draft, and automatic 100-message loading with
+manual pages reaching 200 and then the final 250. No real messages were sent.
+
+Packaging verifies both the DMG checksum and the signature of the app mounted
+from the image. Direct filesystem-image creation avoids Finder metadata that the
+previous hybrid-image path added to signed libraries.
 
 History checks cover scoped queries, duplicate/shared joins, exclusive cursors, equal timestamps, concurrent new messages, attachment pages, retries, stale results after disconnect, draft preservation, and retaining older pages during refresh. Original Korean and emoji text remain unchanged.
 
@@ -77,11 +158,15 @@ Synthetic UI checks also verified thumbnail rendering, replacement with an
 uncached image, restored images, link confirmation/cancellation, and direct open
 requests. The UI fixture captures open requests without launching a browser.
 
+Empty-conversation UI checks confirmed that the history toolbar and zero-message
+count disappear, return when a real message is added, and disappear again when
+only the registration notice remains. History errors keep a working retry action.
+
 Telegram tests and UI checks use synthetic data, including QR decoding, token rotation, resend deadlines, two-step verification, and actual bundled TDLib startup/close. Real Telegram login and end-to-end delivery remain unverified. Other macOS versions, every attachment format, and every permission revocation path are also outside these checks.
 
 ## Build from source
 
-Unzip `Synapse-0.3.3-source.zip` and run from its root:
+Unzip `Synapse-0.4.2-source.zip` and run from its root:
 
 ```sh
 bash native/scripts/test.sh
@@ -89,7 +174,7 @@ bash native/scripts/build.sh
 bash native/scripts/package.sh
 ```
 
-See `native/TELEGRAM.md` for the pinned TDLib dependency setup required before building. Build output is in `native/build/`. The source archive excludes local databases, attachments, diagnostic probes, and application backups.
+Go 1.26+ is required to build WhatsApp. See `native/WHATSAPP.md` and `native/TELEGRAM.md` for pinned dependencies. Build output is in `native/build/`. The source archive excludes local databases, attachments, diagnostic probes, and application backups.
 
 ## 0.2.10: Stable composer position during refresh
 
