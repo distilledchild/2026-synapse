@@ -1,4 +1,4 @@
-# Synapse native app — 0.4.2
+# Synapse native app — 0.4.3
 
 WhatsApp integration is documented in [WHATSAPP.md](WHATSAPP.md). Version policy: [versioning.md](../doc/versioning.md).
 

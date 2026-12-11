@@ -134,9 +134,12 @@ import UniformTypeIdentifiers
             if refreshAgain { refreshAgain = false; refresh() }
         }
     }
-    func loadHistory(_ id: String, older: Bool = false, refresh: Bool = false) {
+    func loadHistory(_ id: String, older: Bool = false, refresh requestedRefresh: Bool = false) {
         guard connected, chats.contains(where: { $0.id == id }) else { return }
         var history = histories[id] ?? WhatsAppHistory()
+        // Events update the selected conversation only. Reopening an already
+        // loaded chat must reread its cache, retaining the older loaded boundary.
+        let refresh = requestedRefresh || (!older && history.loaded)
         if history.loading {
             if refresh { refreshRevisions[id, default: 0] += 1 }
             return

@@ -16,3 +16,9 @@ swiftc -module-cache-path "$build_root/module-cache" -target arm64-apple-macosx1
  "$source_root/Sources/WhatsApp/WhatsAppTypes.swift" "$source_root/Sources/WhatsApp/WhatsAppClient.swift" "$source_root/Sources/WhatsApp/WhatsAppModel.swift" \
  "$source_root/Tests/WhatsApp/WhatsAppSendRaceTests.swift" -o "$build_root/whatsapp-send-race-tests" -framework SwiftUI -framework AppKit -framework Security
 "$build_root/whatsapp-send-race-tests"
+
+swiftc -module-cache-path "$build_root/module-cache" -target arm64-apple-macosx13.0 -parse-as-library \
+ "$source_root/Sources/SendTypes.swift" "$source_root/Sources/PhotoFile.swift" "$source_root/Sources/Telegram/TelegramSecurity.swift" \
+ "$source_root/Sources/WhatsApp/WhatsAppTypes.swift" "$source_root/Sources/WhatsApp/WhatsAppClient.swift" "$source_root/Sources/WhatsApp/WhatsAppModel.swift" \
+ "$source_root/Tests/WhatsApp/WhatsAppLiveUpdateTests.swift" -o "$build_root/whatsapp-live-update-tests" -framework SwiftUI -framework AppKit -framework Security
+"$build_root/whatsapp-live-update-tests"

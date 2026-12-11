@@ -1,4 +1,4 @@
-# WhatsApp integration — 0.4.2 local alpha
+# WhatsApp integration — 0.4.3 local alpha
 
 Synapse adds personal WhatsApp conversations to the native inbox using
 [whatsmeow](https://github.com/tulir/whatsmeow), an unofficial implementation of
@@ -9,7 +9,7 @@ account acceptance are not guaranteed.
 
 ## Connect
 
-1. Install Synapse 0.4.2 and choose **WhatsApp**.
+1. Install Synapse 0.4.3 and choose **WhatsApp**.
 2. Choose **Link with QR code**. Allow Synapse to store/access its local encryption
    key in macOS Keychain if prompted.
 3. On your phone, open WhatsApp → Settings → Linked devices → Link a device and
@@ -21,6 +21,26 @@ account acceptance are not guaranteed.
 retaining the encrypted linked-device session for reconnecting. To revoke the
 session, remove the device in the official WhatsApp app's Linked devices screen.
 A logout invalidates the old account's cached conversation data before re-pairing.
+
+## Live updates and reopening conversations
+
+WhatsApp uses incoming connection events rather than a periodic polling job.
+The helper writes received messages and receipts to the encrypted cache, then
+coalesces UI change notifications over 150 ms. The native app refreshes the inbox
+and the selected conversation from that cache. Telegram also receives events;
+Apple Messages checks the local Messages database every five seconds.
+
+In 0.4.2, messages received while another chat was selected updated the sidebar,
+but reopening an already loaded conversation reused its stale in-memory body.
+Version 0.4.3 rereads that conversation's current cache when it opens, preserving
+the older loaded boundary and drafts. Phone-sent messages, incoming replies,
+edits and deletions received while away are then reflected in the body.
+
+Older-history retrieval is a separate request to the primary phone. A body refresh
+can wait behind an active older-history request until it completes or times out;
+that does not mean live messages are fetched periodically. The history timeout
+notice refers to older history. A previous timeout does not prevent reopening
+from reading new messages already in the cache or trigger an automatic phone retry.
 
 ## Implemented scope
 
@@ -146,9 +166,16 @@ combined inbox selection and text search. The 0.4.2 native fixture also confirme
 three consecutive Enter sends without refocusing, a multiline send, automatic
 100-message loading, manual 200/250-message totals and completion hiding the button.
 
+Nine additional 0.4.3 checks cover offscreen updates, reopening, phone-sent and
+incoming messages, retained older pages/drafts, edits/deletions and reopening after
+a phone-history timeout. Four assertions fail against the released 0.4.2 model
+and all nine pass with the fix. Native UI verification loads 200 messages, switches
+to another chat, receives synthetic phone messages, then reopens with 202 messages
+and the original draft. Two more events update the open body to 204 messages.
+
 A temporary unpaired device completed a live WhatsApp connection and received the
 expected QR challenge. The challenge was not logged or saved, and no account was
-linked. The user subsequently confirmed successful pairing in 0.4.0. The 0.4.2
-history batching and repeated-send paths are covered with synthetic tests; actual
-account results and delivery still require user validation. No real messages were sent
+linked. The user subsequently confirmed successful pairing in 0.4.0. History,
+send and reopening paths are covered with synthetic tests; actual account results
+for 0.4.3 still require user validation. No real messages were sent
 or account secrets read while developing this fix.

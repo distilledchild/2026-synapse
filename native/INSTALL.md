@@ -1,4 +1,4 @@
-# Synapse 0.4.2 — Messages, Telegram and WhatsApp
+# Synapse 0.4.3 — Messages, Telegram and WhatsApp
 
 For Apple Silicon Macs running macOS 26 or later. The bundled Telegram runtime requires macOS 26.
 
@@ -18,8 +18,24 @@ This is an experimental connection through the unofficial whatsmeow library.
 Session data and cached photos are encrypted in the private WhatsApp database on
 this Mac. Disconnect retains the encrypted session; revoke it in WhatsApp's
 Linked devices settings. Pairing was confirmed by the user in 0.4.0; this update's
-history loading and repeated sends still need validation with the user's account.
+conversation-refresh fix still needs validation with the user's account.
 See `native/WHATSAPP.md` in the source ZIP for limits and dependency details.
+
+## Live updates and the 0.4.3 fix
+
+WhatsApp and Telegram receive updates as events. WhatsApp groups rapid UI change
+notifications over 150 ms; it does not fetch new messages on a minutes-long batch
+schedule. Apple Messages checks this Mac's local database every five seconds.
+
+Version 0.4.3 fixes an outdated conversation body after switching chats. Incoming
+messages and messages sent on the phone could update the sidebar while the body
+kept an older in-memory copy when reopened. Opening a chat now rereads the current
+cache and retains the older history and draft you already loaded or wrote.
+
+The orange history-timeout notice concerns a request for older messages from the
+phone. It does not mean live updates use that request. An active history request
+can delay the body refresh until it finishes or times out. Reopening after an old
+timeout reads the latest cached messages without retrying that phone request.
 
 ## Telegram
 
@@ -64,7 +80,7 @@ Choose **Open link** to continue or **Cancel** to stay in Synapse.
 Profile photos appear automatically for visible conversations when WhatsApp makes
 those photos available. Saved and verified business names are retained. Business
 message bodies and their photos/video thumbnails now appear in the conversation;
-existing cached messages are updated when you reconnect after installing 0.4.2.
+existing cached messages are updated when you reconnect after installing 0.4.3.
 Video playback and business-button actions still open in the official app.
 
 Opening a WhatsApp conversation automatically loads up to **100 messages**, the
@@ -100,7 +116,7 @@ and [code-signing identity documentation](https://developer.apple.com/documentat
 
 ## Install and connect Apple Messages
 
-1. Open `Synapse-0.4.2-arm64.dmg` and drag Synapse into Applications. Quit the existing app before replacing it.
+1. Open `Synapse-0.4.3-arm64.dmg` and drag Synapse into Applications. Quit the existing app before replacing it.
 2. Open Synapse and choose **Connect Messages**.
 3. If requested, enable Synapse in **System Settings → Privacy & Security → Full Disk Access**, then quit and reopen the app.
 4. Allow Messages Automation access to read participant names and send messages. Contacts access provides a fallback for names.
@@ -138,7 +154,12 @@ Existing iMessage, SMS, and RCS conversations are supported. New conversations, 
 
 ## Validation
 
-448 automated checks/tests passed: 55 WhatsApp Swift checks, 9 WhatsApp send-race checks, 16 Go tests with the race detector, 110 Telegram checks, 19 credential-file guard checks, plus 44 database/body checks, 54 text-send checks, 31 Contacts checks, 29 Messages-name checks, 21 history checks, 21 composer/image checks, 24 photo-send checks, and 15 status-bar layout checks.
+457 automated checks/tests passed: 55 WhatsApp Swift checks, 9 WhatsApp send-race checks, 9 WhatsApp live-update checks, 16 Go tests with the race detector, 110 Telegram checks, 19 credential-file guard checks, plus 44 database/body checks, 54 text-send checks, 31 Contacts checks, 29 Messages-name checks, 21 history checks, 21 composer/image checks, 24 photo-send checks, and 15 status-bar layout checks.
+
+The 0.4.3 live-update fixture reproduces the stale-body bug against the 0.4.2 model.
+Native UI verification confirms that phone-sent and incoming synthetic messages
+appear when reopening the chat, the previous 200 messages and unsent draft remain,
+and subsequent events update the open body. No real account traffic was generated.
 
 The send-race fixture reproduced the second-send failure against the released
 0.4.1 model and passes with 0.4.2. Native synthetic UI verification confirmed
@@ -166,7 +187,7 @@ Telegram tests and UI checks use synthetic data, including QR decoding, token ro
 
 ## Build from source
 
-Unzip `Synapse-0.4.2-source.zip` and run from its root:
+Unzip `Synapse-0.4.3-source.zip` and run from its root:
 
 ```sh
 bash native/scripts/test.sh

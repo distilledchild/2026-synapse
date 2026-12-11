@@ -1,6 +1,6 @@
 # 2026-synapse 시스템 아키텍처 및 구현 계획
 
-현재 빌드: 0.4.2 로컬 알파 · 갱신: 2026-09-11. Messages·Telegram·WhatsApp 구현 내역은 아래 날짜별 기록과 native/ 문서를 참조한다. 초반 아키텍처/단계표는 최초 계획의 이력이다. [버전 정책](versioning.md): 새 메신저는 가운데 숫자, 해당 메신저 내 수정은 마지막 숫자, 첫 정식 출시는 1.0.0.
+현재 빌드: 0.4.3 로컬 알파 · 갱신: 2026-09-13. Messages·Telegram·WhatsApp 구현 내역은 아래 날짜별 기록과 native/ 문서를 참조한다. 초반 아키텍처/단계표는 최초 계획의 이력이다. [버전 정책](versioning.md): 새 메신저는 가운데 숫자, 해당 메신저 내 수정은 마지막 숫자, 첫 정식 출시는 1.0.0.
 
 ## 1. 제품 목표와 현재 상태
 
@@ -386,3 +386,31 @@ Version 0.4.2, build 21, Apple Silicon/macOS 26+. No actual account credentials
 were read, phone history requested or real messages sent during this fix.
 Actual account behavior remains a user validation step. Packaging does not
 replace the installed app or commit/push the current working changes.
+
+## 2026-09-13: Refresh WhatsApp bodies when reopening a chat (0.4.3)
+
+The user reported a recent sidebar preview with an outdated conversation body,
+including missing messages sent from the phone. Incoming events refreshed the
+inbox and selected chat, but loadHistory returned early when reopening another
+already loaded chat. That reused stale in-memory history. Reopening now takes the
+cache-refresh path, keeping the oldest loaded boundary and the draft while
+applying new messages, edits and deletions. It does not repeat an earlier failed
+phone-history request. No network protocol or shared composer change was needed.
+
+WhatsApp is event-driven with 150 ms UI notification coalescing, and Telegram
+uses TDLib updates. Apple Messages polls the local database every five seconds.
+Older-history retrieval is separate; an active phone request can defer a body
+refresh until completion or timeout. This patch fixes stale history on reopen;
+it does not change that active-request scheduling.
+
+457 checks/tests passed: the existing 448 plus 9 live-update regressions. Four new
+assertions fail against the 0.4.2 model and all pass with the fix. Synthetic native
+UI verification loaded 200 messages, switched to another chat, injected phone-sent
+and incoming messages, then reopened with 202 messages and the preserved draft.
+Two more events updated the open body to 204 messages. Tests also cover edits,
+deletions, a previous phone-history timeout and preserving loaded boundaries.
+
+Version 0.4.3, build 22, Apple Silicon/macOS 26+. The installed app was read-only
+verified as 0.4.2 before the fix. No real account credentials were accessed,
+messages sent or phone-history requests made. Actual account behavior remains a
+user check. Packaging does not install the app or commit/push working changes.

@@ -14,11 +14,23 @@ private final class PreviewWASecrets: TelegramSecretStoring {
     var qr = Array(repeating: String(repeating: "A", count: 43), count: 4).joined(separator: ",")
     func start() throws {}
     func close() async {}
+    func simulatePhoneUpdates() {
+        for (text, outgoing) in [("Synthetic message from phone", true), ("Synthetic incoming reply", false)] {
+            let number = sent.count + 251
+            sent.append(["id": String(format: "%04d", number), "chat": chatID, "sender": chatID, "senderName": "Jamie",
+                         "text": text, "date": Int64(1700000000 + number), "outgoing": outgoing, "kind": "text", "status": "read"])
+        }
+        onEvent?(["event": "changed"])
+    }
     func request(_ object: WhatsAppObject) async throws -> WhatsAppObject {
         switch object["action"] as? String {
         case "connect": onEvent?(["event": "qr", "code": qr, "seconds": 120]); return [:]
-        case "chats": return ["chats": [["id": chatID, "title": "Jamie 한글", "preview": "Hello from WhatsApp 👋", "date": Int64(1700000001), "group": false]]]
+        case "chats": return ["chats": [
+            ["id": chatID, "title": "Jamie 한글", "preview": sent.last?["text"] ?? "Hello from WhatsApp 👋", "date": sent.last?["date"] ?? Int64(1700000250), "group": false],
+            ["id": "15555550127@s.whatsapp.net", "title": "Other fixture conversation", "preview": "No messages", "date": Int64(1700000001), "group": false]
+        ]]
         case "history", "older":
+            if object["chat"] as? String != chatID { return ["messages": [], "hasMore": false, "remoteState": "complete"] }
             if object["action"] as? String == "older" {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 if phoneUnavailable { throw WhatsAppFailure.historyTimeout }
@@ -69,6 +81,7 @@ private final class PreviewWASecrets: TelegramSecretStoring {
                 HStack {
                     Button("Simulate linked device") { transport.onEvent?(["event": "state", "state": "connected"]); whatsapp.selectedID = "15555550123@s.whatsapp.net" }
                     Button("Toggle phone timeout") { transport.phoneUnavailable.toggle() }
+                    Button("Simulate phone messages") { transport.simulatePhoneUpdates() }
                     Button("Rotate test QR") { transport.qr = transport.qr.replacingOccurrences(of: "A", with: "B"); transport.onEvent?(["event": "qr", "code": transport.qr, "seconds": 120]) }
                 }.padding(8)
                 SynapseHubView(messages: apple, telegram: telegram, whatsapp: whatsapp)
